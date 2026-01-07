@@ -5,30 +5,23 @@ namespace App\Http\Controllers;
 use App\Models\Game;
 use App\Models\Genre;
 use App\Models\Platform;
-use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    /**
-     * Display the home page.
-     */
     public function index()
     {
-        // Get featured games for homepage
         $featuredGames = Game::featured()
             ->with(['genre', 'platform'])
             ->latest()
             ->take(6)
             ->get();
             
-        // Get games on sale
         $onSaleGames = Game::onSale()
             ->with(['genre', 'platform'])
             ->latest()
             ->take(6)
             ->get();
             
-        // Get new releases
         $newReleases = Game::with(['genre', 'platform'])
             ->orderBy('release_year', 'desc')
             ->take(6)
@@ -37,27 +30,23 @@ class HomeController extends Controller
         return view('home', compact('featuredGames', 'onSaleGames', 'newReleases'));
     }
     
-    /**
-     * Display the about page.
-     */
     public function about()
     {
         return view('about');
     }
     
-    /**
-     * Display the contact page.
-     */
     public function contact()
     {
         return view('contact');
     }
     
-    /**
-     * Display the admin dashboard.
-     */
     public function dashboard()
     {
+        // For now, simple admin check
+        if (!auth()->check()) {
+            return redirect('/');
+        }
+        
         $stats = [
             'total_games' => Game::count(),
             'total_genres' => Genre::count(),

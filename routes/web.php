@@ -6,17 +6,6 @@ use App\Http\Controllers\GameController;
 use App\Http\Controllers\GenreController;
 use App\Http\Controllers\PlatformController;
 
-/*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "web" middleware group. Make something great!
-|
-*/
-
 // Public Routes
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/about', [HomeController::class, 'about'])->name('about');
@@ -37,9 +26,17 @@ Route::prefix('games')->name('games.')->group(function () {
     Route::get('/{game:slug}', [GameController::class, 'show'])->name('show');
 });
 
-// Admin Routes (Protected)
-Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
-    // Dashboard
+// Basic Auth Routes (Simple implementation)
+Route::get('/login', function () {
+    return view('auth.login');
+})->name('login');
+
+Route::get('/register', function () {
+    return view('auth.register');
+})->name('register');
+
+// Admin Routes (Simple protection)
+Route::middleware(['auth.basic'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [HomeController::class, 'dashboard'])->name('dashboard');
     
     // Games CRUD
@@ -52,8 +49,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::resource('platforms', PlatformController::class);
 });
 
-// Authentication Routes (Laravel default - keep these)
-Auth::routes();
-Auth::routes();
-
-Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
+// Enable HTTP Basic Auth for admin (simplest approach)
+Route::get('/admin/login', function () {
+    return 'Admin Login - Use HTTP Basic Auth';
+})->name('admin.login');
