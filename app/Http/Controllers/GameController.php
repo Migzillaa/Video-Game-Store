@@ -23,23 +23,28 @@ class GameController extends Controller
         }
         
         if ($request->has('genre')) {
-            $query->byGenre($request->genre);
+            $query->where('genre_id', $request->genre);
         }
         
         if ($request->has('platform')) {
-            $query->byPlatform($request->platform);
+            $query->where('platform_id', $request->platform);
         }
         
-        // Apply sorting
+        // For admin, sort by latest by default
         $sort = $request->get('sort', 'newest');
         $query->sortBy($sort);
         
         // Paginate results
-        $games = $query->paginate(12);
+        $games = $query->paginate(15);
         
         // Get all genres and platforms for filters
         $genres = Genre::all();
         $platforms = Platform::all();
+        
+        // Check if it's an admin request
+        if (strpos($request->route()->getName(), 'admin.') === 0) {
+            return view('admin.games.index', compact('games', 'genres', 'platforms', 'sort'));
+        }
         
         return view('games.index', compact('games', 'genres', 'platforms', 'sort'));
     }
