@@ -46,6 +46,21 @@
                 <a href="{{ route('games.show', $game->slug) }}" class="btn btn-primary w-100 mt-2">
                     <i class="fas fa-eye"></i> View Details
                 </a>
+                @auth
+                    @if(auth()->user()->isAdmin())
+                        <div class="card-footer bg-transparent border-top-0 pt-0">
+                            <form action="{{ route('admin.games.destroy', $game) }}" 
+                                method="POST" 
+                                onsubmit="return confirm('Delete {{ $game->title }}?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-sm btn-danger w-100">
+                                    <i class="fas fa-trash"></i> Delete Game
+                                </button>
+                            </form>
+                        </div>
+                    @endif
+                @endauth
             </div>
         </div>
     </div>

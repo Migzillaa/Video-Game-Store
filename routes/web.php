@@ -22,32 +22,35 @@ Route::prefix('games')->group(function () {
     Route::get('/{game:slug}', [GameController::class, 'show'])->name('games.show');
 });
 
-// Admin Routes - HTTP Basic Auth
-Route::middleware(['auth.basic'])->prefix('admin')->group(function () {
+// Admin Routes (Protected)
+Route::middleware(['auth.basic'])->prefix('admin')->name('admin.')->group(function () {
     // Dashboard
-    Route::get('/dashboard', [HomeController::class, 'dashboard'])->name('admin.dashboard');
+    Route::get('/dashboard', [HomeController::class, 'dashboard'])->name('dashboard');
     
     // Games CRUD
-    Route::get('/games', [GameController::class, 'index'])->name('admin.games.index');
-    Route::get('/games/create', [GameController::class, 'create'])->name('admin.games.create');
-    Route::post('/games', [GameController::class, 'store'])->name('admin.games.store');
-    Route::get('/games/{game}/edit', [GameController::class, 'edit'])->name('admin.games.edit');
-    Route::put('/games/{game}', [GameController::class, 'update'])->name('admin.games.update');
-    Route::delete('/games/{game}', [GameController::class, 'destroy'])->name('admin.games.destroy');
+    Route::get('/games', [GameController::class, 'adminIndex'])->name('games.index');
+    Route::get('/games/create', [GameController::class, 'create'])->name('games.create');
+    Route::post('/games', [GameController::class, 'store'])->name('games.store');
+    Route::get('/games/{game}/edit', [GameController::class, 'edit'])->name('games.edit');
+    Route::put('/games/{game}', [GameController::class, 'update'])->name('games.update');
+    Route::get('/games/{game}/delete', [GameController::class, 'delete'])->name('games.delete');
+    Route::delete('/games/{game}', [GameController::class, 'destroy'])->name('games.destroy');
     
-    // Genres CRUD - SIMPLIFIED
-    Route::get('/genres', [GenreController::class, 'index'])->name('admin.genres.index');
-    Route::get('/genres/create', [GenreController::class, 'create'])->name('admin.genres.create');
-    Route::post('/genres', [GenreController::class, 'store'])->name('admin.genres.store');
-    Route::get('/genres/{genre}/edit', [GenreController::class, 'edit'])->name('admin.genres.edit');
-    Route::put('/genres/{genre}', [GenreController::class, 'update'])->name('admin.genres.update');
-    Route::delete('/genres/{genre}', [GenreController::class, 'destroy'])->name('admin.genres.destroy');
+    // Genres CRUD
+    Route::get('/genres', [GenreController::class, 'index'])->name('genres.index');
+    Route::get('/genres/create', [GenreController::class, 'create'])->name('genres.create');
+    Route::post('/genres', [GenreController::class, 'store'])->name('genres.store');
+    Route::get('/genres/{genre}/edit', [GenreController::class, 'edit'])->name('genres.edit');
+    Route::put('/genres/{genre}', [GenreController::class, 'update'])->name('genres.update');
+    Route::get('/genres/{genre}/delete', [GenreController::class, 'delete'])->name('genres.delete');
+    Route::delete('/genres/{genre}', [GenreController::class, 'destroy'])->name('genres.destroy');
     
-    // Platforms CRUD - SIMPLIFIED
-    Route::get('/platforms', [PlatformController::class, 'index'])->name('admin.platforms.index');
-    Route::get('/platforms/create', [PlatformController::class, 'create'])->name('admin.platforms.create');
-    Route::post('/platforms', [PlatformController::class, 'store'])->name('admin.platforms.store');
-    Route::get('/platforms/{platform}/edit', [PlatformController::class, 'edit'])->name('admin.platforms.edit');
-    Route::put('/platforms/{platform}', [PlatformController::class, 'update'])->name('admin.platforms.update');
-    Route::delete('/platforms/{platform}', [PlatformController::class, 'destroy'])->name('admin.platforms.destroy');
+    // Platforms CRUD
+    Route::get('/platforms', [PlatformController::class, 'index'])->name('platforms.index');
+    Route::get('/platforms/create', [PlatformController::class, 'create'])->name('platforms.create');
+    Route::post('/platforms', [PlatformController::class, 'store'])->name('platforms.store');
+    Route::get('/platforms/{platform}/edit', [PlatformController::class, 'edit'])->name('platforms.edit');
+    Route::put('/platforms/{platform}', [PlatformController::class, 'update'])->name('platforms.update');
+    Route::get('/platforms/{platform}/delete', [PlatformController::class, 'delete'])->name('platforms.delete');
+    Route::delete('/platforms/{platform}', [PlatformController::class, 'destroy'])->name('platforms.destroy');
 });

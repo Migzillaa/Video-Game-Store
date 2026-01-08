@@ -2,77 +2,82 @@
 
 namespace App\Http\Controllers;
 
-// Add this import
-use App\Services\RawgApiService;
 use App\Models\Game;
 use App\Models\Genre;
 use App\Models\Platform;
 use Illuminate\Http\Request;
 use App\Rules\GameExistsInApi;
+use App\Services\RawgApiService;
 use Illuminate\Support\Facades\Validator;
 
 class GameController extends Controller
 {
     /**
-     * Display a listing of the games.
+     * Display a listing of the resource.
      */
     public function index(Request $request)
     {
         $query = Game::with(['genre', 'platform']);
         
-        // Simple search
+        // Apply filters if provided
         if ($request->has('search')) {
-            $query->where('title', 'like', '%' . $request->search . '%');
+            $query->search($request->search);
         }
         
-        // Simple filter by genre
         if ($request->has('genre')) {
-            $query->whereHas('genre', function($q) use ($request) {
-                $q->where('slug', $request->genre);
-            });
+            $query->byGenre($request->genre);
         }
         
-        // Simple filter by platform
         if ($request->has('platform')) {
-            $query->whereHas('platform', function($q) use ($request) {
-                $q->where('slug', $request->platform);
-            });
+            $query->byPlatform($request->platform);
         }
         
-        // Simple sorting
+        // Apply sorting
         $sort = $request->get('sort', 'newest');
-        switch ($sort) {
-            case 'price_low':
-                $query->orderBy('price');
-                break;
-            case 'price_high':
-                $query->orderBy('price', 'desc');
-                break;
-            case 'rating':
-                $query->orderBy('rating', 'desc');
-                break;
-            case 'name_asc':
-                $query->orderBy('title');
-                break;
-            case 'name_desc':
-                $query->orderBy('title', 'desc');
-                break;
-            case 'oldest':
-                $query->orderBy('release_year');
-                break;
-            default: // newest
-                $query->orderBy('release_year', 'desc');
-        }
+        $query->sortBy($sort);
         
+        // Paginate results
         $games = $query->paginate(12);
+        
+        // Get all genres and platforms for filters
         $genres = Genre::all();
         $platforms = Platform::all();
         
         return view('games.index', compact('games', 'genres', 'platforms', 'sort'));
     }
-
+    
     /**
-     * Show the form for creating a new game.
+     * Display a listing of the resource for admin.
+     */
+    public function adminIndex(Request $request)
+    {
+        $query = Game::with(['genre', 'platform']);
+        
+        // Apply filters
+        if ($request->has('search')) {
+            $query->search($request->search);
+        }
+        
+        if ($request->has('genre')) {
+            $query->where('genre_id', $request->genre);
+        }
+        
+        if ($request->has('platform')) {
+            $query->where('platform_id', $request->platform);
+        }
+        
+        // Sort by latest first
+        $games = $query->latest()->paginate(15);
+        
+        // Get all genres and platforms for filters
+        $genres = Genre::all();
+        $platforms = Platform::all();
+        
+        return view('admin.games.index', compact('games', 'genres', 'platforms'));
+    }
+    
+    /**
+     * Show the form for creating a new resource.
      */
     public function create(Request $request)
     {
@@ -81,107 +86,157 @@ class GameController extends Controller
         
         // Get API suggestions if search term provided
         $suggestions = [];
-        $searchTitle = $request->get('search_title');
-        
-        if ($searchTitle) {
+        if ($request->has('search_title')) {
             $apiService = new RawgApiService();
-            $suggestions = $apiService->getGameSuggestions($searchTitle);
+            $suggestions = $apiService->getGameSuggestions($request->search_title);
         }
         
-        return view('admin.games.create', compact('genres', 'platforms', 'suggestions', 'searchTitle'));
+        return view('admin.games.create', compact('genres', 'platforms', 'suggestions'));
     }
-
+    
     /**
-     * Store a newly created game.
+     * Store a newly created resource in storage.
      */
     public function store(Request $request)
     {
-        // Basic validation - keep it simple first
-        $validated = $request->validate([
-            'title' => 'required|string|max:255|unique:games,title',
+        $validator = Validator::make($request->all(), [
+            'title' => [
+                'required',
+                'string',
+                'max:255',
+                'unique:games,title',
+                new GameExistsInApi($request->release_year)
+            ],
             'description' => 'required|string|min:10',
             'genre_id' => 'required|exists:genres,id',
             'platform_id' => 'required|exists:platforms,id',
             'price' => 'required|numeric|min:0.99|max:999.99',
-            'release_year' => 'required|integer|min:1980|max:' . date('Y'),
+            'release_year' => [
+                'required',
+                'integer',
+                'min:1980',
+                'max:' . (date('Y') + 2),
+                function ($attribute, $value, $fail) use ($request) {
+                    // Validate release year is reasonable for the game
+                    if ($value < 1980 && $request->title) {
+                        $fail('Video games before 1980 are very rare. Please verify the release year.');
+                    }
+                }
+            ],
             'developer' => 'required|string|max:255',
             'publisher' => 'nullable|string|max:255',
-            'image_url' => 'nullable|url',
+            'image_url' => [
+                'nullable',
+                'url',
+                function ($attribute, $value, $fail) {
+                    // Validate image URL is actually an image
+                    $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+                    $extension = pathinfo(parse_url($value, PHP_URL_PATH), PATHINFO_EXTENSION);
+                    
+                    if ($extension && !in_array(strtolower($extension), $allowedExtensions)) {
+                        $fail('The image URL must point to an image file (jpg, png, gif, webp).');
+                    }
+                }
+            ],
             'rating' => 'nullable|numeric|min:0|max:10',
             'stock_quantity' => 'required|integer|min:0|max:10000',
-            'sale_price' => 'nullable|numeric|min:0',
+            'is_featured' => 'boolean',
+            'is_on_sale' => 'boolean',
+            'sale_price' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:' . $request->price,
+                function ($attribute, $value, $fail) use ($request) {
+                    if ($request->is_on_sale && !$value) {
+                        $fail('Sale price is required when game is on sale.');
+                    }
+                }
+            ],
+        ], [
+            'title.required' => 'Game title is required.',
+            'title.unique' => 'A game with this title already exists.',
+            'price.min' => 'Price must be at least $0.99.',
+            'release_year.max' => 'Release year cannot be in the far future.',
+            'image_url.url' => 'Please enter a valid URL for the image.',
+            'sale_price.max' => 'Sale price cannot be higher than the original price.',
         ]);
-             
-        // Manually create the game - NOT using mass assignment
-        $game = new Game();
-        $game->title = $validated['title'];
-        $game->description = $validated['description'];
-        $game->genre_id = $validated['genre_id'];
-        $game->platform_id = $validated['platform_id'];
-        $game->price = $validated['price'];
-        $game->release_year = $validated['release_year'];
-        $game->developer = $validated['developer'];
-        $game->publisher = $validated['publisher'] ?? null;
-        $game->image_url = $validated['image_url'] ?? null;
-        $game->rating = $validated['rating'] ?? 0;
-        $game->stock_quantity = $validated['stock_quantity'];
-        
-        // Handle checkboxes
-        $game->is_featured = $request->has('is_featured');
-        $game->is_on_sale = $request->has('is_on_sale');
-        $game->sale_price = $validated['sale_price'] ?? null;
-        
-        // Set defaults
-        $game->views = 0;
-        
-        try {
-            $game->save();
-            \Log::info('✅ Game saved successfully! ID: ' . $game->id);
-            
-            return redirect()->route('games.show', $game->slug)
-                ->with('success', 'Game created successfully!')
-                ->with('debug', 'Game ID: ' . $game->id);
-                
-        } catch (\Exception $e) {
-            \Log::error('❌ Game save failed: ' . $e->getMessage());
-            \Log::error('Trace: ' . $e->getTraceAsString());
-            
-            return redirect()->back()
-                ->withErrors(['error' => 'Failed to save game: ' . $e->getMessage()])
-                ->withInput();
-        }
-    }
 
+        // Custom validation: Sale price logic
+        $validator->sometimes('sale_price', 'required', function ($input) {
+            return $input->is_on_sale == true;
+        });
+
+        // Custom validation: Featured games should have image
+        $validator->sometimes('image_url', 'required', function ($input) {
+            return $input->is_featured == true;
+        });
+
+        if ($validator->fails()) {
+            return redirect()->back()
+                ->withErrors($validator)
+                ->withInput()
+                ->with('error', 'Please fix the errors below.');
+        }
+
+        // Create the game
+        $game = Game::create($request->all());
+        
+        // Get API suggestions for similar games
+        $apiService = new RawgApiService();
+        $suggestions = $apiService->getGameSuggestions($game->title);
+        
+        session()->flash('api_suggestions', $suggestions);
+
+        return redirect()->route('games.show', $game->slug)
+            ->with('success', 'Game created successfully!')
+            ->with('api_info', 'Game verified with RAWG database.');
+    }
+    
     /**
-     * Display the specified game.
+     * Display the specified resource.
      */
     public function show(Game $game)
     {
+        // Increment view count
+        $game->incrementViews();
+        
+        // Load with relationships
         $game->load(['genre', 'platform']);
-        return view('games.show', compact('game'));
+        
+        // Get related games (games from same genre, excluding current game)
+        $relatedGames = Game::where('genre_id', $game->genre_id)
+            ->where('id', '!=', $game->id)
+            ->with(['genre', 'platform'])
+            ->take(4)
+            ->get();
+            
+        return view('games.show', compact('game', 'relatedGames'));
     }
-
+    
     /**
-     * Show the form for editing a game.
+     * Show the form for editing the specified resource.
      */
     public function edit(Game $game)
     {
         $genres = Genre::all();
         $platforms = Platform::all();
+        
         return view('admin.games.edit', compact('game', 'genres', 'platforms'));
     }
-
+    
     /**
-     * Update the specified game.
+     * Update the specified resource in storage.
      */
     public function update(Request $request, Game $game)
     {
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'title' => [
                 'required',
                 'string',
                 'max:255',
                 'unique:games,title,' . $game->id,
+                new GameExistsInApi($request->release_year)
             ],
             'description' => 'required|string|min:10',
             'genre_id' => 'required|exists:genres,id',
@@ -193,88 +248,103 @@ class GameController extends Controller
             'image_url' => 'nullable|url',
             'rating' => 'nullable|numeric|min:0|max:10',
             'stock_quantity' => 'required|integer|min:0|max:10000',
-            'is_featured' => 'sometimes|boolean',  // Use 'sometimes' for checkboxes
-            'is_on_sale' => 'sometimes|boolean',
-            'sale_price' => 'nullable|numeric|min:0|max:' . $request->price,
+            'is_featured' => 'boolean',
+            'is_on_sale' => 'boolean',
+            'sale_price' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:' . $request->price,
+            ],
         ]);
-        
-        // Handle checkbox fields (they don't send when unchecked)
-        $validated['is_featured'] = $request->has('is_featured');
-        $validated['is_on_sale'] = $request->has('is_on_sale');
-        
-        // Update the game
-        $updated = $game->update($validated);
 
-        if ($updated) {
-            return redirect()->route('games.show', $game->slug)
-                ->with('success', 'Game updated successfully!');
-        } else {
+        // Custom validation for update
+        $validator->sometimes('sale_price', 'required', function ($input) {
+            return $input->is_on_sale == true;
+        });
+
+        if ($validator->fails()) {
             return redirect()->back()
-                ->with('error', 'Failed to update game. Please try again.')
-                ->withInput();
+                ->withErrors($validator)
+                ->withInput()
+                ->with('error', 'Please fix the errors below.');
         }
-    }
 
+        $game->update($request->all());
+
+        return redirect()->route('games.show', $game->slug)
+            ->with('success', 'Game updated successfully!')
+            ->with('warning', 'Game re-verified with RAWG database.');
+    }
+    
     /**
-     * Remove the specified game.
+     * Show delete confirmation page.
      */
-    public function destroy(Game $game)
+    public function delete(Game $game)
     {
-        $game->delete();
-        return redirect()->route('games.index')
-            ->with('success', 'Game deleted successfully!');
+        return view('admin.games.delete', compact('game'));
     }
-
+    
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(Request $request, Game $game)
+    {
+        // Simple confirmation check
+        $confirmText = "DELETE " . strtoupper($game->title);
+        
+        if ($request->confirm_text !== $confirmText) {
+            return redirect()->route('admin.games.delete', $game)
+                ->with('error', 'Confirmation text did not match. Please type exactly: ' . $confirmText);
+        }
+        
+        $gameTitle = $game->title;
+        $game->delete();
+        
+        return redirect()->route('admin.games.index')
+            ->with('success', 'Game "' . $gameTitle . '" has been permanently deleted.');
+    }
+    
     /**
      * Search games.
      */
     public function search(Request $request)
     {
-        return $this->index($request);
+        $search = $request->get('q');
+        
+        $games = Game::search($search)
+            ->with(['genre', 'platform'])
+            ->paginate(12);
+            
+        return view('games.search', compact('games', 'search'));
     }
-
+    
     /**
-     * Show featured games.
+     * Display featured games.
      */
     public function featured()
     {
-        $games = Game::where('is_featured', true)
+        $games = Game::featured()
             ->with(['genre', 'platform'])
             ->paginate(12);
             
-        $genres = Genre::all();
-        $platforms = Platform::all();
-        
-        return view('games.index', [
-            'games' => $games,
-            'genres' => $genres,
-            'platforms' => $platforms,
-            'sort' => 'newest'
-        ]);
+        return view('games.featured', compact('games'));
     }
-
+    
     /**
-     * Show games on sale.
+     * Display games on sale.
      */
     public function onSale()
     {
-        $games = Game::where('is_on_sale', true)
+        $games = Game::onSale()
             ->with(['genre', 'platform'])
             ->paginate(12);
             
-        $genres = Genre::all();
-        $platforms = Platform::all();
-        
-        return view('games.index', [
-            'games' => $games,
-            'genres' => $genres,
-            'platforms' => $platforms,
-            'sort' => 'newest'
-        ]);
+        return view('games.on-sale', compact('games'));
     }
-
+    
     /**
-     * Show games by genre.
+     * Display games by genre.
      */
     public function byGenre(Genre $genre)
     {
@@ -282,19 +352,11 @@ class GameController extends Controller
             ->with(['genre', 'platform'])
             ->paginate(12);
             
-        $genres = Genre::all();
-        $platforms = Platform::all();
-        
-        return view('games.index', [
-            'games' => $games,
-            'genres' => $genres,
-            'platforms' => $platforms,
-            'sort' => 'newest'
-        ]);
+        return view('games.by-genre', compact('games', 'genre'));
     }
-
+    
     /**
-     * Show games by platform.
+     * Display games by platform.
      */
     public function byPlatform(Platform $platform)
     {
@@ -302,14 +364,6 @@ class GameController extends Controller
             ->with(['genre', 'platform'])
             ->paginate(12);
             
-        $genres = Genre::all();
-        $platforms = Platform::all();
-        
-        return view('games.index', [
-            'games' => $games,
-            'genres' => $genres,
-            'platforms' => $platforms,
-            'sort' => 'newest'
-        ]);
+        return view('games.by-platform', compact('games', 'platform'));
     }
 }

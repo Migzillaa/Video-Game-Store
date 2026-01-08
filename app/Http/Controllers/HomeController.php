@@ -14,21 +14,20 @@ class HomeController extends Controller
      */
     public function index()
     {
-        $featuredGames = Game::where('is_featured', true)
+        $featuredGames = Game::featured()
             ->with(['genre', 'platform'])
             ->latest()
             ->take(6)
             ->get();
             
-        $onSaleGames = Game::where('is_on_sale', true)
+        $onSaleGames = Game::onSale()
             ->with(['genre', 'platform'])
             ->latest()
             ->take(6)
             ->get();
-        
-        // Add new releases (simplified - just get latest games)
+            
         $newReleases = Game::with(['genre', 'platform'])
-            ->latest()
+            ->orderBy('release_year', 'desc')
             ->take(6)
             ->get();
             
@@ -56,11 +55,43 @@ class HomeController extends Controller
      */
     public function dashboard()
     {
-        // No auth check needed - middleware handles it
-        $totalGames = Game::count();
-        $gamesInStock = Game::where('stock_quantity', '>', 0)->count();
-        $gamesOnSale = Game::where('is_on_sale', true)->count();
+        // For demo purposes, we'll skip authentication check
+        // In real app, use proper authentication middleware
         
-        return view('admin.dashboard', compact('totalGames', 'gamesInStock', 'gamesOnSale'));
+        try {
+            // Get statistics
+            $stats = [
+                'total_games' => Game::count(),
+                'total_genres' => Genre::count(),
+                'total_platforms' => Platform::count(),
+                'games_in_stock' => Game::where('stock_quantity', '>', 0)->count(),
+                'games_on_sale' => Game::where('is_on_sale', true)->count(),
+                'featured_games' => Game::where('is_featured', true)->count(),
+            ];
+            
+            // Get recent games
+            $recentGames = Game::with(['genre', 'platform'])
+                ->latest()
+                ->take(5)
+                ->get();
+                
+            return view('admin.dashboard', compact('stats', 'recentGames'));
+            
+        } catch (\Exception $e) {
+            // If database error, show demo data
+            $stats = [
+                'total_games' => 0,
+                'total_genres' => 0,
+                'total_platforms' => 0,
+                'games_in_stock' => 0,
+                'games_on_sale' => 0,
+                'featured_games' => 0,
+            ];
+            
+            $recentGames = collect();
+            
+            return view('admin.dashboard', compact('stats', 'recentGames'))
+                ->with('error', 'Database connection issue. Showing demo data.');
+        }
     }
 }

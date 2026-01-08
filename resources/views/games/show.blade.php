@@ -7,6 +7,12 @@
     <!-- Game Image & Basic Info -->
     <div class="col-md-4 mb-4">
         <div class="card">
+            @if($game->is_on_sale)
+                <div class="bg-danger text-white p-2 text-center">
+                    <i class="fas fa-tag"></i> ON SALE!
+                </div>
+            @endif
+            
             @if($game->image_url)
                 <img src="{{ $game->image_url }}" class="card-img-top" alt="{{ $game->title }}">
             @else
@@ -52,9 +58,14 @@
                     
                     @auth
                         @if(auth()->user()->isAdmin())
-                            <a href="{{ route('admin.games.edit', $game) }}" class="btn btn-warning">
-                                <i class="fas fa-edit"></i> Edit Game
-                            </a>
+                            <div class="btn-group" role="group">
+                                <a href="{{ route('admin.games.edit', $game) }}" class="btn btn-warning">
+                                    <i class="fas fa-edit"></i> Edit Game
+                                </a>
+                                <a href="{{ route('admin.games.delete', $game) }}" class="btn btn-danger">
+                                    <i class="fas fa-trash"></i> Delete Game
+                                </a>
+                            </div>
                         @endif
                     @endauth
                 </div>
@@ -159,7 +170,7 @@
         </div>
         
         <!-- Related Games -->
-        @if(isset($relatedGames) && $relatedGames->count() > 0)
+        @if($relatedGames->count() > 0)
             <div class="card mt-4">
                 <div class="card-header">
                     <h5 class="mb-0">
@@ -170,7 +181,7 @@
                 <div class="card-body">
                     <div class="row">
                         @foreach($relatedGames as $relatedGame)
-                            <div class="col-md-3 mb-3">
+                            <div class="col-md-4 mb-3">
                                 <div class="card h-100">
                                     @if($relatedGame->image_url)
                                         <img src="{{ $relatedGame->image_url }}" class="card-img-top" alt="{{ $relatedGame->title }}" style="height: 150px; object-fit: cover;">
@@ -188,7 +199,7 @@
                                                 @endif
                                             </small>
                                         </p>
-                                        <a href="{{ route('games.show', $relatedGame->slug) }}" class="btn btn-sm btn-outline-primary">View</a>
+                                        <a href="{{ route('games.show', $relatedGame->slug) }}" class="btn btn-sm btn-outline-primary">View Details</a>
                                     </div>
                                 </div>
                             </div>
