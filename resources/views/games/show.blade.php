@@ -159,7 +159,7 @@
         </div>
         
         <!-- Related Games -->
-        @if($relatedGames->count() > 0)
+        @if(isset($relatedGames) && $relatedGames->count() > 0)
             <div class="card mt-4">
                 <div class="card-header">
                     <h5 class="mb-0">
@@ -170,7 +170,7 @@
                 <div class="card-body">
                     <div class="row">
                         @foreach($relatedGames as $relatedGame)
-                            <div class="col-md-4 mb-3">
+                            <div class="col-md-3 mb-3">
                                 <div class="card h-100">
                                     @if($relatedGame->image_url)
                                         <img src="{{ $relatedGame->image_url }}" class="card-img-top" alt="{{ $relatedGame->title }}" style="height: 150px; object-fit: cover;">

@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+// Add this import
+use App\Services\RawgApiService;
 use App\Models\Game;
 use App\Models\Genre;
 use App\Models\Platform;
 use Illuminate\Http\Request;
+use App\Rules\GameExistsInApi;
+use Illuminate\Support\Facades\Validator;
 
 class GameController extends Controller
 {
@@ -70,11 +74,21 @@ class GameController extends Controller
     /**
      * Show the form for creating a new game.
      */
-    public function create()
+    public function create(Request $request)
     {
         $genres = Genre::all();
         $platforms = Platform::all();
-        return view('admin.games.create', compact('genres', 'platforms'));
+        
+        // Get API suggestions if search term provided
+        $suggestions = [];
+        $searchTitle = $request->get('search_title');
+        
+        if ($searchTitle) {
+            $apiService = new RawgApiService();
+            $suggestions = $apiService->getGameSuggestions($searchTitle);
+        }
+        
+        return view('admin.games.create', compact('genres', 'platforms', 'suggestions', 'searchTitle'));
     }
 
     /**
@@ -124,20 +138,42 @@ class GameController extends Controller
     public function update(Request $request, Game $game)
     {
         $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'required|string',
+            'title' => [
+                'required',
+                'string',
+                'max:255',
+                'unique:games,title,' . $game->id,
+            ],
+            'description' => 'required|string|min:10',
             'genre_id' => 'required|exists:genres,id',
             'platform_id' => 'required|exists:platforms,id',
-            'price' => 'required|numeric|min:0',
-            'release_year' => 'required|integer|min:1980|max:' . date('Y'),
+            'price' => 'required|numeric|min:0.99|max:999.99',
+            'release_year' => 'required|integer|min:1980|max:' . (date('Y') + 2),
             'developer' => 'required|string|max:255',
+            'publisher' => 'nullable|string|max:255',
             'image_url' => 'nullable|url',
+            'rating' => 'nullable|numeric|min:0|max:10',
+            'stock_quantity' => 'required|integer|min:0|max:10000',
+            'is_featured' => 'sometimes|boolean',  // Use 'sometimes' for checkboxes
+            'is_on_sale' => 'sometimes|boolean',
+            'sale_price' => 'nullable|numeric|min:0|max:' . $request->price,
         ]);
         
-        $game->update($validated);
+        // Handle checkbox fields (they don't send when unchecked)
+        $validated['is_featured'] = $request->has('is_featured');
+        $validated['is_on_sale'] = $request->has('is_on_sale');
         
-        return redirect()->route('games.show', $game->slug)
-            ->with('success', 'Game updated successfully!');
+        // Update the game
+        $updated = $game->update($validated);
+
+        if ($updated) {
+            return redirect()->route('games.show', $game->slug)
+                ->with('success', 'Game updated successfully!');
+        } else {
+            return redirect()->back()
+                ->with('error', 'Failed to update game. Please try again.')
+                ->withInput();
+        }
     }
 
     /**

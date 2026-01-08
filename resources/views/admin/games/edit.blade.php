@@ -128,10 +128,13 @@
                             @enderror
                         </div>
                         
-                        <div class="col-md-6 mb-3">
-                            <label for="stock_quantity" class="form-label">Stock Quantity *</label>
+                        <!-- Stock quantity field -->
+                        <div class="mb-3">
+                            <label for="stock_quantity" class="form-label">Stock Quantity</label>
                             <input type="number" class="form-control @error('stock_quantity') is-invalid @enderror" 
-                                   id="stock_quantity" name="stock_quantity" min="0" value="{{ old('stock_quantity', $game->stock_quantity) }}" required>
+                                id="stock_quantity" name="stock_quantity" 
+                                value="{{ old('stock_quantity', $game->stock_quantity) }}" 
+                                min="0" max="10000" required>
                             @error('stock_quantity')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror

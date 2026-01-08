@@ -68,8 +68,8 @@
                             <form method="GET" action="{{ route('admin.games.create') }}" class="row g-3">
                                 <div class="col-md-9">
                                     <input type="text" name="search_title" class="form-control" 
-                                           placeholder="Search for game title (e.g., 'The Witcher 3')" 
-                                           value="{{ request('search_title') }}">
+                                        placeholder="Search for game title (e.g., 'The Witcher 3')" 
+                                        value="{{ request('search_title', old('search_title')) }}">
                                 </div>
                                 <div class="col-md-3">
                                     <button type="submit" class="btn btn-primary w-100">
@@ -78,27 +78,34 @@
                                 </div>
                             </form>
                             
-                            @if(isset($suggestions) && count($suggestions) > 0)
-                                <div class="mt-3">
-                                    <h6>API Suggestions:</h6>
-                                    <div class="list-group">
-                                        @foreach($suggestions as $suggestion)
-                                            <a href="#" class="list-group-item list-group-item-action api-suggestion"
-                                               onclick="fillFormFromSuggestion({{ json_encode($suggestion) }})">
-                                                <div class="d-flex w-100 justify-content-between">
-                                                    <h6 class="mb-1">{{ $suggestion['name'] }}</h6>
-                                                    <small class="text-muted">{{ $suggestion['released'] }}</small>
-                                                </div>
-                                                <p class="mb-1">Rating: {{ $suggestion['rating'] }}/5</p>
-                                                @if($suggestion['background_image'])
-                                                    <img src="{{ $suggestion['background_image'] }}" 
-                                                         alt="{{ $suggestion['name'] }}" 
-                                                         class="img-thumbnail mt-2" style="max-height: 100px;">
-                                                @endif
-                                            </a>
-                                        @endforeach
+                            @if(request()->has('search_title') && isset($suggestions))
+                                @if(count($suggestions) > 0)
+                                    <div class="mt-3">
+                                        <h6>API Suggestions for "{{ request('search_title') }}":</h6>
+                                        <div class="list-group">
+                                            @foreach($suggestions as $suggestion)
+                                                <a href="#" class="list-group-item list-group-item-action api-suggestion"
+                                                onclick="fillFormFromSuggestion({{ json_encode($suggestion) }})">
+                                                    <div class="d-flex w-100 justify-content-between">
+                                                        <h6 class="mb-1">{{ $suggestion['name'] }}</h6>
+                                                        <small class="text-muted">{{ $suggestion['released'] ?? 'Unknown' }}</small>
+                                                    </div>
+                                                    <p class="mb-1">Rating: {{ $suggestion['rating'] ?? 'N/A' }}/5</p>
+                                                    @if(isset($suggestion['background_image']) && $suggestion['background_image'])
+                                                        <img src="{{ $suggestion['background_image'] }}" 
+                                                            alt="{{ $suggestion['name'] }}" 
+                                                            class="img-thumbnail mt-2" style="max-height: 100px;">
+                                                    @endif
+                                                </a>
+                                            @endforeach
+                                        </div>
                                     </div>
-                                </div>
+                                @else
+                                    <div class="alert alert-warning mt-3">
+                                        <i class="fas fa-exclamation-triangle"></i> 
+                                        No results found for "{{ request('search_title') }}".
+                                    </div>
+                                @endif
                             @endif
                         </div>
                     </div>
