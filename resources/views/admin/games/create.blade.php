@@ -264,38 +264,26 @@
                             </div>
                         </div>
                         
-                        <!-- Stock & Rating -->
-                        <div class="row mb-3">
-                            <div class="col-md-4">
-                                <label for="stock_quantity" class="form-label required">Stock Quantity</label>
-                                <input type="number" class="form-control @error('stock_quantity') is-invalid @enderror" 
-                                       id="stock_quantity" name="stock_quantity" 
-                                       value="{{ old('stock_quantity', 0) }}" min="0" max="10000">
-                                @error('stock_quantity')
-                                    <div class="validation-error">{{ $message }}</div>
-                                @enderror
-                            </div>
-                            
-                            <div class="col-md-4">
-                                <label for="rating" class="form-label">Rating (0-10)</label>
-                                <input type="number" step="0.1" min="0" max="10" 
-                                       class="form-control @error('rating') is-invalid @enderror" 
-                                       id="rating" name="rating" value="{{ old('rating') }}">
-                                @error('rating')
-                                    <div class="validation-error">{{ $message }}</div>
-                                @enderror
-                            </div>
-                            
-                            <div class="col-md-4">
-                                <div class="form-check mt-4 pt-2">
-                                    <input class="form-check-input" type="checkbox" 
-                                           id="is_featured" name="is_featured" value="1"
-                                           {{ old('is_featured') ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="is_featured">
-                                        Featured Game
-                                    </label>
-                                </div>
-                            </div>
+                        <!-- Stock Quantity Field -->
+                        <div class="col-md-4">
+                            <label for="stock_quantity" class="form-label required">Stock Quantity</label>
+                            <input type="number" class="form-control @error('stock_quantity') is-invalid @enderror" 
+                                id="stock_quantity" name="stock_quantity" 
+                                value="{{ old('stock_quantity', 0) }}" min="0" max="10000" required>
+                            @error('stock_quantity')
+                                <div class="validation-error">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <!-- Rating Field -->
+                        <div class="col-md-4">
+                            <label for="rating" class="form-label">Rating (0-10)</label>
+                            <input type="number" step="0.1" min="0" max="10" 
+                                class="form-control @error('rating') is-invalid @enderror" 
+                                id="rating" name="rating" value="{{ old('rating', 0) }}">
+                            @error('rating')
+                                <div class="validation-error">{{ $message }}</div>
+                            @enderror
                         </div>
                         
                         <!-- Image URL -->

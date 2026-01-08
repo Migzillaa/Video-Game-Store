@@ -96,21 +96,60 @@ class GameController extends Controller
      */
     public function store(Request $request)
     {
+        // Basic validation - keep it simple first
         $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'required|string',
+            'title' => 'required|string|max:255|unique:games,title',
+            'description' => 'required|string|min:10',
             'genre_id' => 'required|exists:genres,id',
             'platform_id' => 'required|exists:platforms,id',
-            'price' => 'required|numeric|min:0',
+            'price' => 'required|numeric|min:0.99|max:999.99',
             'release_year' => 'required|integer|min:1980|max:' . date('Y'),
             'developer' => 'required|string|max:255',
+            'publisher' => 'nullable|string|max:255',
             'image_url' => 'nullable|url',
+            'rating' => 'nullable|numeric|min:0|max:10',
+            'stock_quantity' => 'required|integer|min:0|max:10000',
+            'sale_price' => 'nullable|numeric|min:0',
         ]);
+             
+        // Manually create the game - NOT using mass assignment
+        $game = new Game();
+        $game->title = $validated['title'];
+        $game->description = $validated['description'];
+        $game->genre_id = $validated['genre_id'];
+        $game->platform_id = $validated['platform_id'];
+        $game->price = $validated['price'];
+        $game->release_year = $validated['release_year'];
+        $game->developer = $validated['developer'];
+        $game->publisher = $validated['publisher'] ?? null;
+        $game->image_url = $validated['image_url'] ?? null;
+        $game->rating = $validated['rating'] ?? 0;
+        $game->stock_quantity = $validated['stock_quantity'];
         
-        $game = Game::create($validated);
+        // Handle checkboxes
+        $game->is_featured = $request->has('is_featured');
+        $game->is_on_sale = $request->has('is_on_sale');
+        $game->sale_price = $validated['sale_price'] ?? null;
         
-        return redirect()->route('games.show', $game->slug)
-            ->with('success', 'Game created successfully!');
+        // Set defaults
+        $game->views = 0;
+        
+        try {
+            $game->save();
+            \Log::info('✅ Game saved successfully! ID: ' . $game->id);
+            
+            return redirect()->route('games.show', $game->slug)
+                ->with('success', 'Game created successfully!')
+                ->with('debug', 'Game ID: ' . $game->id);
+                
+        } catch (\Exception $e) {
+            \Log::error('❌ Game save failed: ' . $e->getMessage());
+            \Log::error('Trace: ' . $e->getTraceAsString());
+            
+            return redirect()->back()
+                ->withErrors(['error' => 'Failed to save game: ' . $e->getMessage()])
+                ->withInput();
+        }
     }
 
     /**
