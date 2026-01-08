@@ -11,45 +11,43 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/about', [HomeController::class, 'about'])->name('about');
 Route::get('/contact', [HomeController::class, 'contact'])->name('contact');
 
-// Games Routes (Public - SEO Friendly URLs)
-Route::prefix('games')->name('games.')->group(function () {
-    Route::get('/', [GameController::class, 'index'])->name('index');
-    Route::get('/search', [GameController::class, 'search'])->name('search');
-    Route::get('/featured', [GameController::class, 'featured'])->name('featured');
-    Route::get('/on-sale', [GameController::class, 'onSale'])->name('on-sale');
-    
-    // Filtering routes
-    Route::get('/genre/{genre:slug}', [GameController::class, 'byGenre'])->name('by-genre');
-    Route::get('/platform/{platform:slug}', [GameController::class, 'byPlatform'])->name('by-platform');
-    
-    // Individual game with slug
-    Route::get('/{game:slug}', [GameController::class, 'show'])->name('show');
+// Games Routes - Public
+Route::prefix('games')->group(function () {
+    Route::get('/', [GameController::class, 'index'])->name('games.index');
+    Route::get('/search', [GameController::class, 'search'])->name('games.search');
+    Route::get('/featured', [GameController::class, 'featured'])->name('games.featured');
+    Route::get('/on-sale', [GameController::class, 'onSale'])->name('games.on-sale');
+    Route::get('/genre/{genre:slug}', [GameController::class, 'byGenre'])->name('games.by-genre');
+    Route::get('/platform/{platform:slug}', [GameController::class, 'byPlatform'])->name('games.by-platform');
+    Route::get('/{game:slug}', [GameController::class, 'show'])->name('games.show');
 });
 
-// Basic Auth Routes (Simple implementation)
-Route::get('/login', function () {
-    return view('auth.login');
-})->name('login');
-
-Route::get('/register', function () {
-    return view('auth.register');
-})->name('register');
-
-// Admin Routes (Simple protection)
-Route::middleware(['auth.basic'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', [HomeController::class, 'dashboard'])->name('dashboard');
+// Admin Routes - HTTP Basic Auth
+Route::middleware(['auth.basic'])->prefix('admin')->group(function () {
+    // Dashboard
+    Route::get('/dashboard', [HomeController::class, 'dashboard'])->name('admin.dashboard');
     
     // Games CRUD
-    Route::resource('games', GameController::class)->except(['show']);
+    Route::get('/games', [GameController::class, 'index'])->name('admin.games.index');
+    Route::get('/games/create', [GameController::class, 'create'])->name('admin.games.create');
+    Route::post('/games', [GameController::class, 'store'])->name('admin.games.store');
+    Route::get('/games/{game}/edit', [GameController::class, 'edit'])->name('admin.games.edit');
+    Route::put('/games/{game}', [GameController::class, 'update'])->name('admin.games.update');
+    Route::delete('/games/{game}', [GameController::class, 'destroy'])->name('admin.games.destroy');
     
-    // Genres CRUD
-    Route::resource('genres', GenreController::class);
+    // Genres CRUD - SIMPLIFIED
+    Route::get('/genres', [GenreController::class, 'index'])->name('admin.genres.index');
+    Route::get('/genres/create', [GenreController::class, 'create'])->name('admin.genres.create');
+    Route::post('/genres', [GenreController::class, 'store'])->name('admin.genres.store');
+    Route::get('/genres/{genre}/edit', [GenreController::class, 'edit'])->name('admin.genres.edit');
+    Route::put('/genres/{genre}', [GenreController::class, 'update'])->name('admin.genres.update');
+    Route::delete('/genres/{genre}', [GenreController::class, 'destroy'])->name('admin.genres.destroy');
     
-    // Platforms CRUD
-    Route::resource('platforms', PlatformController::class);
+    // Platforms CRUD - SIMPLIFIED
+    Route::get('/platforms', [PlatformController::class, 'index'])->name('admin.platforms.index');
+    Route::get('/platforms/create', [PlatformController::class, 'create'])->name('admin.platforms.create');
+    Route::post('/platforms', [PlatformController::class, 'store'])->name('admin.platforms.store');
+    Route::get('/platforms/{platform}/edit', [PlatformController::class, 'edit'])->name('admin.platforms.edit');
+    Route::put('/platforms/{platform}', [PlatformController::class, 'update'])->name('admin.platforms.update');
+    Route::delete('/platforms/{platform}', [PlatformController::class, 'destroy'])->name('admin.platforms.destroy');
 });
-
-// Enable HTTP Basic Auth for admin (simplest approach)
-Route::get('/admin/login', function () {
-    return 'Admin Login - Use HTTP Basic Auth';
-})->name('admin.login');

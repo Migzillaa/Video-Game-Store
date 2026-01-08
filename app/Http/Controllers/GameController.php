@@ -6,62 +6,79 @@ use App\Models\Game;
 use App\Models\Genre;
 use App\Models\Platform;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class GameController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display a listing of the games.
      */
     public function index(Request $request)
     {
         $query = Game::with(['genre', 'platform']);
         
-        // Apply filters if provided
+        // Simple search
         if ($request->has('search')) {
-            $query->search($request->search);
+            $query->where('title', 'like', '%' . $request->search . '%');
         }
         
+        // Simple filter by genre
         if ($request->has('genre')) {
-            $query->where('genre_id', $request->genre);
+            $query->whereHas('genre', function($q) use ($request) {
+                $q->where('slug', $request->genre);
+            });
         }
         
+        // Simple filter by platform
         if ($request->has('platform')) {
-            $query->where('platform_id', $request->platform);
+            $query->whereHas('platform', function($q) use ($request) {
+                $q->where('slug', $request->platform);
+            });
         }
         
-        // For admin, sort by latest by default
+        // Simple sorting
         $sort = $request->get('sort', 'newest');
-        $query->sortBy($sort);
+        switch ($sort) {
+            case 'price_low':
+                $query->orderBy('price');
+                break;
+            case 'price_high':
+                $query->orderBy('price', 'desc');
+                break;
+            case 'rating':
+                $query->orderBy('rating', 'desc');
+                break;
+            case 'name_asc':
+                $query->orderBy('title');
+                break;
+            case 'name_desc':
+                $query->orderBy('title', 'desc');
+                break;
+            case 'oldest':
+                $query->orderBy('release_year');
+                break;
+            default: // newest
+                $query->orderBy('release_year', 'desc');
+        }
         
-        // Paginate results
-        $games = $query->paginate(15);
-        
-        // Get all genres and platforms for filters
+        $games = $query->paginate(12);
         $genres = Genre::all();
         $platforms = Platform::all();
         
-        // Check if it's an admin request
-        if (strpos($request->route()->getName(), 'admin.') === 0) {
-            return view('admin.games.index', compact('games', 'genres', 'platforms', 'sort'));
-        }
-        
         return view('games.index', compact('games', 'genres', 'platforms', 'sort'));
     }
-    
+
     /**
-     * Show the form for creating a new resource.
+     * Show the form for creating a new game.
      */
     public function create()
     {
         $genres = Genre::all();
         $platforms = Platform::all();
-        
-        return view('games.create', compact('genres', 'platforms'));
+        return view('admin.games.create', compact('genres', 'platforms'));
     }
-    
+
     /**
-     * Store a newly created resource in storage.
+     * Store a newly created game.
      */
     public function store(Request $request)
     {
@@ -71,15 +88,9 @@ class GameController extends Controller
             'genre_id' => 'required|exists:genres,id',
             'platform_id' => 'required|exists:platforms,id',
             'price' => 'required|numeric|min:0',
-            'release_year' => 'required|integer|min:1900|max:' . date('Y'),
+            'release_year' => 'required|integer|min:1980|max:' . date('Y'),
             'developer' => 'required|string|max:255',
-            'publisher' => 'nullable|string|max:255',
             'image_url' => 'nullable|url',
-            'rating' => 'nullable|numeric|min:0|max:10',
-            'stock_quantity' => 'required|integer|min:0',
-            'is_featured' => 'boolean',
-            'is_on_sale' => 'boolean',
-            'sale_price' => 'nullable|numeric|min:0',
         ]);
         
         $game = Game::create($validated);
@@ -87,41 +98,28 @@ class GameController extends Controller
         return redirect()->route('games.show', $game->slug)
             ->with('success', 'Game created successfully!');
     }
-    
+
     /**
-     * Display the specified resource.
+     * Display the specified game.
      */
     public function show(Game $game)
     {
-        // Increment view count
-        $game->incrementViews();
-        
-        // Load with relationships
         $game->load(['genre', 'platform']);
-        
-        // Get related games
-        $relatedGames = Game::where('genre_id', $game->genre_id)
-            ->where('id', '!=', $game->id)
-            ->with(['genre', 'platform'])
-            ->take(4)
-            ->get();
-            
-        return view('games.show', compact('game', 'relatedGames'));
+        return view('games.show', compact('game'));
     }
-    
+
     /**
-     * Show the form for editing the specified resource.
+     * Show the form for editing a game.
      */
     public function edit(Game $game)
     {
         $genres = Genre::all();
         $platforms = Platform::all();
-        
-        return view('games.edit', compact('game', 'genres', 'platforms'));
+        return view('admin.games.edit', compact('game', 'genres', 'platforms'));
     }
-    
+
     /**
-     * Update the specified resource in storage.
+     * Update the specified game.
      */
     public function update(Request $request, Game $game)
     {
@@ -131,15 +129,9 @@ class GameController extends Controller
             'genre_id' => 'required|exists:genres,id',
             'platform_id' => 'required|exists:platforms,id',
             'price' => 'required|numeric|min:0',
-            'release_year' => 'required|integer|min:1900|max:' . date('Y'),
+            'release_year' => 'required|integer|min:1980|max:' . date('Y'),
             'developer' => 'required|string|max:255',
-            'publisher' => 'nullable|string|max:255',
             'image_url' => 'nullable|url',
-            'rating' => 'nullable|numeric|min:0|max:10',
-            'stock_quantity' => 'required|integer|min:0',
-            'is_featured' => 'boolean',
-            'is_on_sale' => 'boolean',
-            'sale_price' => 'nullable|numeric|min:0',
         ]);
         
         $game->update($validated);
@@ -147,58 +139,67 @@ class GameController extends Controller
         return redirect()->route('games.show', $game->slug)
             ->with('success', 'Game updated successfully!');
     }
-    
+
     /**
-     * Remove the specified resource from storage.
+     * Remove the specified game.
      */
     public function destroy(Game $game)
     {
         $game->delete();
-        
         return redirect()->route('games.index')
             ->with('success', 'Game deleted successfully!');
     }
-    
+
     /**
      * Search games.
      */
     public function search(Request $request)
     {
-        $search = $request->get('q');
-        
-        $games = Game::search($search)
-            ->with(['genre', 'platform'])
-            ->paginate(12);
-            
-        return view('games.search', compact('games', 'search'));
+        return $this->index($request);
     }
-    
+
     /**
-     * Display featured games.
+     * Show featured games.
      */
     public function featured()
     {
-        $games = Game::featured()
+        $games = Game::where('is_featured', true)
             ->with(['genre', 'platform'])
             ->paginate(12);
             
-        return view('games.featured', compact('games'));
+        $genres = Genre::all();
+        $platforms = Platform::all();
+        
+        return view('games.index', [
+            'games' => $games,
+            'genres' => $genres,
+            'platforms' => $platforms,
+            'sort' => 'newest'
+        ]);
     }
-    
+
     /**
-     * Display games on sale.
+     * Show games on sale.
      */
     public function onSale()
     {
-        $games = Game::onSale()
+        $games = Game::where('is_on_sale', true)
             ->with(['genre', 'platform'])
             ->paginate(12);
             
-        return view('games.on-sale', compact('games'));
+        $genres = Genre::all();
+        $platforms = Platform::all();
+        
+        return view('games.index', [
+            'games' => $games,
+            'genres' => $genres,
+            'platforms' => $platforms,
+            'sort' => 'newest'
+        ]);
     }
-    
+
     /**
-     * Display games by genre.
+     * Show games by genre.
      */
     public function byGenre(Genre $genre)
     {
@@ -206,11 +207,19 @@ class GameController extends Controller
             ->with(['genre', 'platform'])
             ->paginate(12);
             
-        return view('games.by-genre', compact('games', 'genre'));
+        $genres = Genre::all();
+        $platforms = Platform::all();
+        
+        return view('games.index', [
+            'games' => $games,
+            'genres' => $genres,
+            'platforms' => $platforms,
+            'sort' => 'newest'
+        ]);
     }
-    
+
     /**
-     * Display games by platform.
+     * Show games by platform.
      */
     public function byPlatform(Platform $platform)
     {
@@ -218,6 +227,14 @@ class GameController extends Controller
             ->with(['genre', 'platform'])
             ->paginate(12);
             
-        return view('games.by-platform', compact('games', 'platform'));
+        $genres = Genre::all();
+        $platforms = Platform::all();
+        
+        return view('games.index', [
+            'games' => $games,
+            'genres' => $genres,
+            'platforms' => $platforms,
+            'sort' => 'newest'
+        ]);
     }
 }

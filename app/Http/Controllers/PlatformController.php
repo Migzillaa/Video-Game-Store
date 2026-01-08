@@ -8,84 +8,78 @@ use Illuminate\Http\Request;
 class PlatformController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display a listing of platforms.
      */
     public function index()
     {
         $platforms = Platform::paginate(10);
-        return view('platforms.index', compact('platforms'));
+        return view('admin.platforms.index', compact('platforms'));
     }
 
     /**
-     * Show the form for creating a new resource.
+     * Show the form for creating a new platform.
      */
     public function create()
     {
-        return view('platforms.create');
+        return view('admin.platforms.create');
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Store a newly created platform.
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:platforms',
+        $request->validate([
+            'name' => 'required|string|max:255',
             'description' => 'nullable|string',
         ]);
         
-        Platform::create($validated);
+        Platform::create($request->all());
         
         return redirect()->route('admin.platforms.index')
-            ->with('success', 'Platform created successfully!');
+            ->with('success', 'Platform created successfully.');
     }
 
     /**
-     * Display the specified resource.
+     * Display the specified platform.
      */
     public function show(Platform $platform)
     {
-        return view('platforms.show', compact('platform'));
+        return view('admin.platforms.show', compact('platform'));
     }
 
     /**
-     * Show the form for editing the specified resource.
+     * Show the form for editing a platform.
      */
     public function edit(Platform $platform)
     {
-        return view('platforms.edit', compact('platform'));
+        return view('admin.platforms.edit', compact('platform'));
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update the specified platform.
      */
     public function update(Request $request, Platform $platform)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:platforms,name,' . $platform->id,
+        $request->validate([
+            'name' => 'required|string|max:255',
             'description' => 'nullable|string',
         ]);
         
-        $platform->update($validated);
+        $platform->update($request->all());
         
         return redirect()->route('admin.platforms.index')
-            ->with('success', 'Platform updated successfully!');
+            ->with('success', 'Platform updated successfully.');
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Remove the specified platform.
      */
     public function destroy(Platform $platform)
     {
-        // Check if platform has games before deleting
-        if ($platform->games()->count() > 0) {
-            return redirect()->route('admin.platforms.index')
-                ->with('error', 'Cannot delete platform that has games. Delete the games first.');
-        }
-        
         $platform->delete();
         
         return redirect()->route('admin.platforms.index')
-            ->with('success', 'Platform deleted successfully!');
+            ->with('success', 'Platform deleted successfully.');
     }
 }

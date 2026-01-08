@@ -55,7 +55,7 @@
     <!-- Navigation -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
         <div class="container">
-            <a class="navbar-brand" href="{{ route('home') }}">
+            <a class="navbar-brand" href="{{ url('/') }}">
                 <i class="fas fa-gamepad"></i> Game Store
             </a>
             
@@ -66,37 +66,32 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}">
+                        <a class="nav-link" href="{{ url('/') }}">
                             <i class="fas fa-home"></i> Home
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('games.*') ? 'active' : '' }}" href="{{ route('games.index') }}">
-                            <i class="fas fa-list"></i> All Games
+                        <a class="nav-link" href="{{ url('/games') }}">
+                            <i class="fas fa-gamepad"></i> All Games
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('games.featured') ? 'active' : '' }}" href="{{ route('games.featured') }}">
+                        <a class="nav-link" href="{{ url('/games/featured') }}">
                             <i class="fas fa-star"></i> Featured
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('games.on-sale') ? 'active' : '' }}" href="{{ route('games.on-sale') }}">
+                        <a class="nav-link" href="{{ url('/games/on-sale') }}">
                             <i class="fas fa-tag"></i> On Sale
                         </a>
                     </li>
                 </ul>
                 
-                <!-- Simple Auth Links (we'll implement basic auth later) -->
+                <!-- Simple Admin Link -->
                 <ul class="navbar-nav">
                     <li class="nav-item">
-                        <a class="nav-link" href="/login">
-                            <i class="fas fa-sign-in-alt"></i> Login
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/register">
-                            <i class="fas fa-user-plus"></i> Register
+                        <a class="nav-link btn btn-outline-light btn-sm" href="/admin/dashboard">
+                            <i class="fas fa-lock"></i> Admin Area
                         </a>
                     </li>
                 </ul>
@@ -106,17 +101,48 @@
 
     <!-- Main Content -->
     <div class="container">
+        <!-- API Info Messages -->
+        @if(session('api_info'))
+            <div class="alert alert-info alert-dismissible fade show mt-3">
+                <i class="fas fa-database"></i> <strong>API Verification:</strong> {{ session('api_info') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        @endif
+        
+        @if(session('api_suggestions'))
+            <div class="alert alert-warning alert-dismissible fade show mt-3">
+                <h5><i class="fas fa-lightbulb"></i> Similar Games Found:</h5>
+                <ul class="mb-0">
+                    @foreach(session('api_suggestions') as $suggestion)
+                        <li>
+                            <strong>{{ $suggestion['name'] }}</strong> 
+                            (Released: {{ $suggestion['released'] }}, 
+                            Rating: {{ $suggestion['rating'] }}/5)
+                        </li>
+                    @endforeach
+                </ul>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        @endif
+        
         <!-- Flash Messages -->
         @if(session('success'))
-            <div class="alert alert-success alert-dismissible fade show">
-                {{ session('success') }}
+            <div class="alert alert-success alert-dismissible fade show mt-3">
+                <i class="fas fa-check-circle"></i> {{ session('success') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        @endif
+        
+        @if(session('warning'))
+            <div class="alert alert-warning alert-dismissible fade show mt-3">
+                <i class="fas fa-exclamation-triangle"></i> {{ session('warning') }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         @endif
         
         @if(session('error'))
-            <div class="alert alert-danger alert-dismissible fade show">
-                {{ session('error') }}
+            <div class="alert alert-danger alert-dismissible fade show mt-3">
+                <i class="fas fa-exclamation-circle"></i> {{ session('error') }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         @endif

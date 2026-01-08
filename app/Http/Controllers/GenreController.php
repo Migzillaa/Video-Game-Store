@@ -8,84 +8,78 @@ use Illuminate\Http\Request;
 class GenreController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display a listing of genres.
      */
     public function index()
     {
         $genres = Genre::paginate(10);
-        return view('genres.index', compact('genres'));
+        return view('admin.genres.index', compact('genres'));
     }
 
     /**
-     * Show the form for creating a new resource.
+     * Show the form for creating a new genre.
      */
     public function create()
     {
-        return view('genres.create');
+        return view('admin.genres.create');
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Store a newly created genre.
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:genres',
+        $request->validate([
+            'name' => 'required|string|max:255',
             'description' => 'nullable|string',
         ]);
         
-        Genre::create($validated);
+        Genre::create($request->all());
         
         return redirect()->route('admin.genres.index')
-            ->with('success', 'Genre created successfully!');
+            ->with('success', 'Genre created successfully.');
     }
 
     /**
-     * Display the specified resource.
+     * Display the specified genre.
      */
     public function show(Genre $genre)
     {
-        return view('genres.show', compact('genre'));
+        return view('admin.genres.show', compact('genre'));
     }
 
     /**
-     * Show the form for editing the specified resource.
+     * Show the form for editing a genre.
      */
     public function edit(Genre $genre)
     {
-        return view('genres.edit', compact('genre'));
+        return view('admin.genres.edit', compact('genre'));
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update the specified genre.
      */
     public function update(Request $request, Genre $genre)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:genres,name,' . $genre->id,
+        $request->validate([
+            'name' => 'required|string|max:255',
             'description' => 'nullable|string',
         ]);
         
-        $genre->update($validated);
+        $genre->update($request->all());
         
         return redirect()->route('admin.genres.index')
-            ->with('success', 'Genre updated successfully!');
+            ->with('success', 'Genre updated successfully.');
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Remove the specified genre.
      */
     public function destroy(Genre $genre)
     {
-        // Check if genre has games before deleting
-        if ($genre->games()->count() > 0) {
-            return redirect()->route('admin.genres.index')
-                ->with('error', 'Cannot delete genre that has games. Delete the games first.');
-        }
-        
         $genre->delete();
         
         return redirect()->route('admin.genres.index')
-            ->with('success', 'Genre deleted successfully!');
+            ->with('success', 'Genre deleted successfully.');
     }
 }
