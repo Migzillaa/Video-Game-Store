@@ -1,7 +1,15 @@
 <div class="col-md-4 col-lg-3 mb-4">
     <div class="card game-card h-100">
         @if($game->is_on_sale)
-            <span class="badge bg-danger badge-sale">SALE</span>
+            <div class="position-absolute top-0 end-0 m-2">
+                <span class="badge bg-danger">SAVE {{ $game->discountPercentage }}%</span>
+            </div>
+        @endif
+
+        @if($game->is_featured)
+            <div class="position-absolute top-0 start-0 m-2">
+                <span class="badge bg-warning">FEATURED</span>
+            </div>
         @endif
         
         @if($game->image_url)

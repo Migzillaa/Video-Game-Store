@@ -12,39 +12,85 @@ use Illuminate\Support\Facades\Validator;
 
 class GameController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index(Request $request)
-    {
-        $query = Game::with(['genre', 'platform']);
-        
-        // Apply filters if provided
-        if ($request->has('search')) {
-            $query->search($request->search);
+        /**
+         * Display a listing of the resource.
+         */
+        public function index(Request $request)
+        {
+            $query = Game::with(['genre', 'platform']);
+            
+            // Apply filters if provided
+            if ($request->filled('search')) {
+                $query->search($request->search);
+            }
+            
+            if ($request->filled('genre')) {
+                // Check if it's a slug or ID
+                if (is_numeric($request->genre)) {
+                    $query->where('genre_id', $request->genre);
+                } else {
+                    $query->byGenre($request->genre);
+                }
+            }
+            
+            if ($request->filled('platform')) {
+                // Check if it's a slug or ID
+                if (is_numeric($request->platform)) {
+                    $query->where('platform_id', $request->platform);
+                } else {
+                    $query->byPlatform($request->platform);
+                }
+            }
+            
+            // Apply price range filter
+            if ($request->filled('min_price')) {
+                $query->where('price', '>=', $request->min_price);
+            }
+            
+            if ($request->filled('max_price')) {
+                $query->where('price', '<=', $request->max_price);
+            }
+            
+            // Apply stock filter
+            if ($request->filled('in_stock')) {
+                $query->where('stock_quantity', '>', 0);
+            }
+            
+            // Apply sale filter
+            if ($request->filled('on_sale')) {
+                $query->where('is_on_sale', true);
+            }
+            
+            // Apply featured filter
+            if ($request->filled('featured')) {
+                $query->where('is_featured', true);
+            }
+            
+            // Apply sorting
+            $sort = $request->get('sort', 'newest');
+            $query->sortBy($sort);
+            
+            // Paginate results
+            $perPage = $request->get('per_page', 12);
+            $games = $query->paginate($perPage)->withQueryString();
+            
+            // Get all genres and platforms for filters
+            $genres = Genre::orderBy('name')->get();
+            $platforms = Platform::orderBy('name')->get();
+            
+            // Get min and max prices for range slider
+            $minPrice = Game::min('price');
+            $maxPrice = Game::max('price');
+            
+            return view('games.index', compact(
+                'games', 
+                'genres', 
+                'platforms', 
+                'sort',
+                'minPrice',
+                'maxPrice'
+            ));
         }
-        
-        if ($request->has('genre')) {
-            $query->byGenre($request->genre);
-        }
-        
-        if ($request->has('platform')) {
-            $query->byPlatform($request->platform);
-        }
-        
-        // Apply sorting
-        $sort = $request->get('sort', 'newest');
-        $query->sortBy($sort);
-        
-        // Paginate results
-        $games = $query->paginate(12);
-        
-        // Get all genres and platforms for filters
-        $genres = Genre::all();
-        $platforms = Platform::all();
-        
-        return view('games.index', compact('games', 'genres', 'platforms', 'sort'));
-    }
     
     /**
      * Display a listing of the resource for admin.
