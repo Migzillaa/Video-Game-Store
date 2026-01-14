@@ -71,10 +71,14 @@
                                                         <i class="fas fa-edit"></i> Edit
                                                     </a>
                                                     @if($genre->games_count == 0)
-                                                        <a href="{{ route('admin.genres.delete', $genre) }}" 
-                                                           class="btn btn-sm btn-danger">
-                                                            <i class="fas fa-trash"></i> Delete
-                                                        </a>
+                                                        <form action="{{ route('admin.genres.destroy', $genre) }}" method="POST" 
+                                                            class="d-inline" onsubmit="return confirmDelete('{{ $genre->name }}')">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" class="btn btn-sm btn-danger">
+                                                                <i class="fas fa-trash"></i> Delete
+                                                            </button>
+                                                        </form>
                                                     @else
                                                         <button class="btn btn-sm btn-secondary" disabled
                                                                 title="Cannot delete - has {{ $genre->games_count }} games">
